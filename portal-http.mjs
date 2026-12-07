@@ -72,6 +72,17 @@ export function portalHttp({startup,portal,archive,firms,json,body,cloud,admin})
     else if(path==='/api/advisor/invoices/file'&&req.method==='GET'){
      const {doc,bytes}=await archive.file(q.get('firmId'),q.get('period'),q.get('id'));attachment(res,bytes,doc.name);
     }
+    else if(path==='/api/advisor/invoices/edit'&&req.method==='POST'){
+     const input=JSON.parse((await body(req,4096)).toString());
+     if(!(await firms()).some(f=>f.id===input.firmId))throw Error('Firma bulunamadı.');
+     const {result:d}=await archive.edit(input.firmId,input.period,input.id,input);
+     json(res,200,{document:{id:d.id,name:d.name,uploadedAt:d.uploadedAt,type:d.type,category:d.uploadCategory,status:d.status,amount:d.amount,documentDate:d.documentDate,documentNumber:d.documentNumber}});
+    }
+    else if(path==='/api/advisor/invoices/delete'&&req.method==='POST'){
+     const input=JSON.parse((await body(req,4096)).toString());
+     if(!(await firms()).some(f=>f.id===input.firmId))throw Error('Firma bulunamadı.');
+     json(res,200,{deleted:(await archive.remove(input.firmId,input.period,input.id)).result});
+    }
     else if(path==='/api/advisor/declarations'&&req.method==='GET')json(res,200,{declarations:await portal.publications(q.get('firmId'))});
     else if(path==='/api/advisor/publish'&&req.method==='POST')json(res,201,{declaration:await portal.publish(q.get('firmId'),q.get('period'),q.get('title'),await body(req,20*1024*1024))});
     else if(path==='/api/advisor/unpublish'&&req.method==='POST'){const input=JSON.parse((await body(req,4096)).toString());await portal.unpublish(input.firmId,input.id);json(res,200,{ok:true});}
