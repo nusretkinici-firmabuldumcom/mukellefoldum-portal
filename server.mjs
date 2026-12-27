@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {randomUUID} from 'node:crypto';
 import { readFile,writeFile,mkdir,mkdtemp,rm,rmdir,rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,7 +88,7 @@ http.createServer(async(req,res)=>{
         if(!/^\d{10,11}$/.test(f.taxId)){json(res,400,{error:'Vergi numarası 10 veya 11 rakam olmalı.'});return;}
         const email=String(f.email||'').trim();if(email&&(email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){json(res,400,{error:'Geçerli bir firma e-posta adresi gir.'});return;}
         if(f.logo&&(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(f.logo)||f.logo.length>1500000)){json(res,400,{error:'Logo geçersiz veya çok büyük.'});return;}
-        const save=saveQueue.then(async()=>{const list=await firms();if(list.some(x=>x.taxId===f.taxId))return json(res,409,{error:'Bu vergi numarasıyla firma zaten kayıtlı.'});const record={...settings,id:crypto.randomUUID(),name:f.name.trim(),taxId:f.taxId,taxOffice:f.taxOffice.trim(),address:f.address.trim(),activity:String(f.activity||'').slice(0,1000),startDate:String(f.startDate||'').slice(0,50),email,emailLucaStatus:email?'pending_connection':'not_provided',logo:f.logo||'',createdAt:new Date().toISOString()};list.push(record);await mkdir(join(root,'data'),{recursive:true});await writeFile(join(root,'data','firms.tmp'),JSON.stringify(list,null,2));await rename(join(root,'data','firms.tmp'),join(root,'data','firms.json'));json(res,201,{firm:record});});saveQueue=save.catch(()=>{});await save;return;
+        const save=saveQueue.then(async()=>{const list=await firms();if(list.some(x=>x.taxId===f.taxId))return json(res,409,{error:'Bu vergi numarasıyla firma zaten kayıtlı.'});const record={...settings,id:randomUUID(),name:f.name.trim(),taxId:f.taxId,taxOffice:f.taxOffice.trim(),address:f.address.trim(),activity:String(f.activity||'').slice(0,1000),startDate:String(f.startDate||'').slice(0,50),email,emailLucaStatus:email?'pending_connection':'not_provided',logo:f.logo||'',createdAt:new Date().toISOString()};list.push(record);await mkdir(join(root,'data'),{recursive:true});await writeFile(join(root,'data','firms.tmp'),JSON.stringify(list,null,2));await rename(join(root,'data','firms.tmp'),join(root,'data','firms.json'));json(res,201,{firm:record});});saveQueue=save.catch(()=>{});await save;return;
       }
       if(path==='/api/tax-read'){
         if(busy){json(res,429,{error:'Bir belge okunuyor. Biraz sonra yeniden dene.'});return;}
