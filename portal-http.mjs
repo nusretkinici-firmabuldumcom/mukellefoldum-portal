@@ -52,6 +52,10 @@ export function portalHttp({startup,portal,archive,firms,json,body,cloud,admin})
    const html=await readFile(new URL('./dist/invoice-center.html',import.meta.url));
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(html);return true;
   }
+  if(path==='/mukellefler'&&req.method==='GET'){
+   const html=await readFile(new URL('./dist/taxpayers.html',import.meta.url));
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(html);return true;
+  }
   if(path.startsWith('/api/advisor/')){
    try{
     if(path==='/api/advisor/users'&&req.method==='GET')json(res,200,{users:await portal.users(q.get('firmId'))});
