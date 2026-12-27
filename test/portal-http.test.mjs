@@ -43,3 +43,13 @@ test('advisor /ofis entry serves the available invoice center instead of a missi
  assert.match(res.headers['Content-Type'],/text\/html/);
  assert.match(res.body,/Fatura Toplama Merkezi/);
 });
+
+test('taxpayer management screen is served to advisors only',async()=>{
+ const {handler}=harness();
+ const advisor=response();await handler(request('/mukellefler','luca_session=advisor-token'),advisor,'/mukellefler');
+ assert.equal(advisor.status,200);assert.match(advisor.body,/Yeni mükellef ekle/);
+ const taxpayer=response();await handler(request('/mukellefler'),taxpayer,'/mukellefler');
+ assert.equal(taxpayer.status,403);
+ const anonymous=response();await handler(request('/mukellefler',''),anonymous,'/mukellefler');
+ assert.equal(anonymous.status,302);
+});
