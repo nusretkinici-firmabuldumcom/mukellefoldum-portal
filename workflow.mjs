@@ -1,5 +1,6 @@
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
 import {applyOnboarding} from './onboarding.mjs';
 export function previousPeriod(date=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);const get=k=>Number(parts.find(p=>p.type===k).value);let year=get('year'),month=get('month')-1;if(!month){month=12;year--;}return {period:`${year}-${String(month).padStart(2,'0')}`,year,month,day:get('day')};}
 export function createRun(firmId,profile,period){const month=Number(period.slice(5));const steps=[];const add=(id,title,reason='LUCA bağlantısı ve firma eşleştirmesi gerekli.')=>steps.push({id,title,status:steps.length?'waiting':'blocked',reason});
@@ -21,7 +22,7 @@ export function createRun(firmId,profile,period){const month=Number(period.slice
   add('approval','Kullanıcının bu taslak sürümüne ait açık onayını bekle','Henüz hazırlanmış ve onaylanmış beyanname yok.');
   add('submit','Onaylanan beyannameleri LUCA üzerinden uygun GİB kanalına gönder; kabul/tahakkuku doğrula','LUCA/GİB bağlantısı ve geçerli taslak onayı gerekli.');
   add('whatsapp','Başarılı kabul sonrası müşteriye WhatsApp bilgilendirmesi gönder','WhatsApp Business bağlantısı, doğrulanmış alıcı ve mesaj şablonu gerekli.');
-  return {id:crypto.randomUUID(),firmId,period,createdAt:new Date().toISOString(),status:'blocked',steps,notice:'Bu kayıt iş planıdır; belgeler işlenmedi, beyanname hazırlanmadı veya gönderilmedi.'};
+  return {id:randomUUID(),firmId,period,createdAt:new Date().toISOString(),status:'blocked',steps,notice:'Bu kayıt iş planıdır; belgeler işlenmedi, beyanname hazırlanmadı veya gönderilmedi.'};
 }
 export function validateProfile(input){const text=(v,max=200)=>String(v||'').trim().slice(0,max);const p={hasSgk:input.hasSgk,sgkWorkplace:text(input.sgkWorkplace,40),withholding:input.withholding,invoiceSources:(input.invoiceSources||[]).filter(x=>['efatura','earsiv'].includes(x)),declarations:(input.declarations||[]).filter(x=>['kdv1','kdv2'].includes(x)),otherDeclarations:(input.otherDeclarations||[]).map(x=>text(x,100)).filter(Boolean).slice(0,20),employees:[],landlords:[],whatsapp:text(input.whatsapp,25),lucaFirmCode:text(input.lucaFirmCode,100),enabled:input.enabled===true,updatedAt:new Date().toISOString()};
   if(!['yes','no','unknown'].includes(p.hasSgk)||!['monthly','quarterly','none','unknown'].includes(p.withholding))throw Error('SGK ve muhtasar dönemini seç.');
