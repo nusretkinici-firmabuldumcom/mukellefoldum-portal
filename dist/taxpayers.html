@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MükellefOldum · Mükellefler</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}
+.top{background:#172b4d;color:#fff;padding:22px max(20px,calc((100% - 1100px)/2))}.top strong{font-size:20px}.top p{margin:7px 0 0;color:#cbd5e1}
+.nav{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.nav a{color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:8px;background:#ffffff1f}.nav a.active{background:#2563eb}
+.wrap{max-width:1100px;margin:26px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 3px 14px #0f172a0a}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:19px;margin:0 0 12px}.muted{color:#64748b;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wide{grid-column:1/-1}label{display:block;font-size:14px;font-weight:650;margin-bottom:6px}
+input,select,button{font:inherit}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}button.light{background:#e2e8f0;color:#172033}button.danger{background:#dc2626}button.green{background:#16a34a}button:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.status{font-size:16px;font-weight:600;margin-top:12px;min-height:20px}.status.err{color:#b91c1c}.status.ok{color:#15803d}
+.firm{border-top:1px solid #e2e8f0;padding:14px 0}.firmhead{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.firmhead b{display:block}
+.tag{display:inline-block;border-radius:20px;padding:4px 10px;background:#fee2e2;color:#991b1b;font-size:13px;margin-top:5px}.tag.ok{background:#dcfce7;color:#166534}
+.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-top:12px}.user{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.result{background:#ecfdf5;border:1px solid #86efac;border-radius:10px;padding:16px;margin-top:12px;white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header class="top"><strong>MükellefOldum</strong><p>SMMM çalışma alanı · Mükellefler</p><nav class="nav"><a href="/ofis">Fatura Merkezi</a><a class="active" href="/mukellefler">Mükellefler ve şifreler</a></nav></header>
+<main class="wrap">
+<section class="panel"><h1>Yeni mükellef ekle</h1>
+<form id="add"><div class="grid">
+<div class="wide"><label for="name">Unvan / Ad soyad *</label><input id="name" required maxlength="1000"></div>
+<div><label for="firmType">Tür *</label><select id="firmType" required><option value="">Seçin</option><option value="company">Şirket</option><option value="sole">Şahıs işletmesi</option></select></div>
+<div><label for="taxId">Vergi no / TC kimlik no *</label><input id="taxId" required inputmode="numeric" pattern="[0-9]{10,11}" maxlength="11" title="10 veya 11 rakam"></div>
+<div><label for="taxOffice">Vergi dairesi *</label><input id="taxOffice" required maxlength="1000"></div>
+<div><label for="email">E-posta</label><input id="email" type="email" maxlength="254"></div>
+<div class="wide"><label for="address">Adres *</label><input id="address" required maxlength="1000"></div>
+</div><div class="actions"><button id="addBtn">Mükellefi kaydet</button></div></form>
+<div id="addStatus" class="status" role="status"></div></section>
+<section class="panel"><h2>Kayıtlı mükellefler</h2><input id="search" type="search" placeholder="Unvan veya vergi no ara" aria-label="Mükellef ara"><div id="listStatus" class="status" role="status"></div><div id="list"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let firms=[],users={},open=null,resetId=null,result=null,message=null;
+async function api(url,data){const r=await fetch(url,{credentials:'same-origin',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});if(r.status===401){location.assign('/giris');throw Error('Oturum kapandı.');}const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'İşlem başarısız.');return d;}
+function say(el,text,ok){el.textContent=text;el.className='status '+(ok?'ok':'err');}
+// Unbiased selection; ambiguous characters (0/O, 1/l/I) are left out.
+function newPassword(){const abc='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789',max=256-256%abc.length;let out='';while(out.length<14)for(const b of crypto.getRandomValues(new Uint8Array(32)))if(b<max&&out.length<14)out+=abc[b%abc.length];return out;}
+function suggest(name){return name.toLocaleLowerCase('tr').replace(/[çğıöşü]/g,c=>({'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[c])).replace(/[^a-z0-9 ]/g,'').trim().split(/\s+/).slice(0,2).join('.');}
+function passwordForm(action,firm){const create=action==='create';return '<form data-form="'+action+'"><div class="grid">'+(create?'<div><label>Kullanıcı adı<input name="username" required minlength="3" maxlength="100" autocomplete="off" value="'+esc(suggest(firm.name))+'"></label></div>':'')+'<div><label>Şifre (en az 12 karakter)<input name="password" required minlength="12" maxlength="128" autocomplete="new-password"></label></div></div><div class="actions"><button type="button" class="light" data-act="generate">Şifre üret</button><button class="green">'+(create?'Giriş hesabını oluştur':'Yeni şifreyi kaydet')+'</button></div></form>';}
+function detail(f){const list=users[f.id];if(!list)return '<div class="box">Giriş bilgileri alınamadı. Sayfayı yenileyin.</div>';let h='<div class="box">';for(const u of list)h+='<div class="user"><div><b>'+esc(u.username)+'</b> <span class="tag'+(u.enabled?' ok':'')+'">'+(u.enabled?'Giriş açık':'Giriş kapalı')+'</span></div><div class="actions" style="margin:0"><button type="button" data-act="reset" data-user="'+esc(u.id)+'">Şifre değiştir</button><button type="button" class="'+(u.enabled?'danger':'green')+'" data-act="'+(u.enabled?'disable':'enable')+'" data-user="'+esc(u.id)+'">'+(u.enabled?'Girişi kapat':'Girişi aç')+'</button></div></div>'+(resetId===u.id?passwordForm('reset',f):'');if(!list.length)h+=passwordForm('create',f);h+='<div class="status '+(message?.ok?'ok':'err')+'" role="status">'+esc(message?.text||'')+'</div>';if(result)h+='<div class="result"><b>Mükellefe iletilecek bilgiler</b>\n'+esc(result)+'\n\nBu şifre bir daha gösterilmez.</div><div class="actions"><button type="button" data-act="copy">Bilgileri kopyala</button></div>';return h+'</div>';}
+function render(){const q=$('search').value.toLocaleLowerCase('tr').trim(),shown=firms.filter(f=>(f.name+' '+f.taxId).toLocaleLowerCase('tr').includes(q));$('list').innerHTML=shown.map(f=>{const n=users[f.id];return '<div class="firm" data-firm="'+esc(f.id)+'"><div class="firmhead"><div><b>'+esc(f.name)+'</b><span class="muted">'+esc(f.taxId)+' · '+esc(f.taxOffice)+'</span><br><span class="tag'+(n?.length?' ok':'')+'">'+(!n?'Bilinmiyor':n.length?'Giriş hesabı var':'Giriş hesabı yok')+'</span></div><button type="button" class="light" data-act="toggle">'+(open===f.id?'Kapat':n?.length?'Şifre / giriş':'Şifre tanımla')+'</button></div>'+(open===f.id?detail(f):'')+'</div>';}).join('')||'<p class="muted">Mükellef bulunamadı.</p>';}
+async function loadUsers(id){users[id]=(await api('/api/advisor/users?firmId='+encodeURIComponent(id))).users;}
+async function load(){try{firms=(await api('/api/firms')).firms.sort((a,b)=>a.name.localeCompare(b.name,'tr'));await Promise.all(firms.map(f=>loadUsers(f.id).catch(()=>{})));render();}catch(e){say($('listStatus'),e.message,false);}}
+function show(id){open=id;resetId=null;result=null;message=null;}
+$('search').addEventListener('input',render);
+$('add').addEventListener('submit',async e=>{e.preventDefault();$('addBtn').disabled=true;try{const data={};for(const k of ['name','firmType','taxId','taxOffice','email','address'])data[k]=$(k).value.trim();const {firm}=await api('/api/firms',data);e.target.reset();$('search').value='';say($('addStatus'),firm.name+' eklendi. Aşağıdan giriş şifresini tanımlayın.',true);show(firm.id);await load();document.querySelector('[data-firm="'+firm.id+'"]')?.scrollIntoView({behavior:'smooth',block:'center'});}catch(err){say($('addStatus'),err.message,false);}finally{$('addBtn').disabled=false;}});
+$('list').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('[data-firm]').dataset.firm,act=b.dataset.act;
+if(act==='generate'){b.closest('form').elements.password.value=newPassword();return;}
+if(act==='copy'){try{await navigator.clipboard.writeText(result);b.textContent='Kopyalandı';}catch{b.textContent='Kopyalanamadı, metni elle seçin';}return;}
+if(act==='toggle')show(open===id?null:id);
+else if(act==='reset'){resetId=resetId===b.dataset.user?null:b.dataset.user;result=null;message=null;}
+else{if(act==='disable'&&!confirm('Bu mükellefin girişi kapatılsın mı?'))return;b.disabled=true;try{await api('/api/advisor/user',{firmId:id,userId:b.dataset.user,action:act});await loadUsers(id);result=null;message={ok:true,text:act==='disable'?'Giriş kapatıldı.':'Giriş açıldı.'};}catch(err){message={text:err.message};}}
+render();});
+$('list').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,id=form.closest('[data-firm]').dataset.firm,create=form.dataset.form==='create',password=form.elements.password.value,btn=form.querySelector('button.green');btn.disabled=true;
+try{const {user}=create?await api('/api/advisor/users',{firmId:id,username:form.elements.username.value.trim(),password}):await api('/api/advisor/user',{firmId:id,userId:resetId,action:'reset',password});
+result='Giriş: '+location.origin+'/giris?role=taxpayer\nKullanıcı adı: '+user.username+'\nŞifre: '+password;message={ok:true,text:create?'Giriş hesabı oluşturuldu.':'Şifre değiştirildi.'};resetId=null;await loadUsers(id).catch(()=>{});render();}
+catch(err){btn.disabled=false;const s=form.closest('.box').querySelector('.status');say(s,err.message,false);}});
+load();
+</script>
+</body></html>
